@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Evolution Official</title>
+<style>
+body { margin:0; font-family:Arial; background:black; color:white; overflow:hidden;}
+#startScreen, #loginScreen, #gameScreen { position:absolute; width:100%; height:100%; display:flex; justify-content:center; align-items:center; flex-direction:column;}
+button { background:#111; color:white; border:1px solid #555; padding:10px 20px; margin:10px; cursor:pointer; font-size:20px;}
+button:hover { opacity:0.8;}
+#baby { font-size:64px; margin:20px;}
+#percent, #genderTitle { margin:5px;}
+.panel { position:absolute; top:20px; left:50%; transform:translateX(-50%); background:#111; border:1px solid #555; padding:10px; min-width:280px; display:none;}
+.close { float:right; cursor:pointer; color:#aaa; }
+.top { position:absolute; top:0; width:100%; display:flex; justify-content:space-between; padding:10px;}
+#rewardsList li { margin-bottom:3px;}
+</style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div id="startScreen">
+    <button onclick="showLogin('player')">LOGIN PLAYER</button>
+    <button onclick="showLogin('admin')">LOGIN ADMIN</button>
+</div>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" style="display:none;">
+    <h2 id="loginTitle"></h2>
+    <input id="loginUser" placeholder="Username"><br>
+    <input id="loginPass" type="password" placeholder="Password"><br>
+    <button onclick="doLogin()">LOG IN</button>
+    <button onclick="backToStart()">BACK</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="gameScreen" style="display:none;">
+    <div class="top">
+        <div>
+            <span id="roleText"></span>
+            <button id="addAdminBtn" style="display:none;" onclick="addAdmin()">ADD ADMIN</button>
+            <button id="ownerUpgradeBtn" style="display:none;" onclick="openOwnerUpgrade()">UPGRADE</button>
+            <button onclick="openLevel()">LEVEL</button>
+            <button onclick="openRewards()">REWARDS</button>
+        </div>
+        <div>
+            Discord Username of Owner: xlapergg97.
+        </div>
+    </div>
+
+    <h1 id="genderTitle">LOG IN</h1>
+    <div id="baby">👶</div>
+    <h2 id="percent">0%</h2>
+    <p id="dailyText"></p>
+    <h1 id="rebirthText" style="display:none; cursor:pointer;" onclick="rebirth()">REBIRTH</h1>
+</div>
+
+<div id="panel" class="panel"></div>
+
+<script>
+const DAY = 5*60*1000; // 1 Day = 5 minutes
+let users = JSON.parse(localStorage.getItem("users")) || {
+    "Alberto_thau24K": { pass:"Taniagabi97", role:"owner", gender:"Boy", percent:0, perDay:1, level:0, rebirth:0, last:Date.now(), rewards:[] }
+};
+let currentUser = null;
+
+function saveUsers(){ localStorage.setItem("users", JSON.stringify(users)); }
+
+function showLogin(type){
+    startScreen.style.display="none";
+    loginScreen.style.display="flex";
+    loginTitle.innerText = type==="admin" ? "ADMIN LOGIN" : "PLAYER LOGIN";
+    loginScreen.dataset.type = type;
+}
+function backToStart(){ loginScreen.style.display="none"; startScreen.style.display="flex"; }
+
+function doLogin(){
+    const u = loginUser.value;
+    const p = loginPass.value;
+    const type = loginScreen.dataset.type;
+
+    if(!users[u] || users[u].pass!==p){ alert("Wrong login"); return; }
+    if(type==="admin" && users[u].role==="player"){ alert("Not admin"); return; }
+
+    currentUser = u;
+    loginScreen.style.display="none";
+    gameScreen.style.display="block";
+    updateUI();
+    setInterval(updateUI, 1000);
+}
+
+function updateUI(){
+    const u = users[currentUser];
+    const now = Date.now();
+    let days = Math.floor((now-u.last)/DAY);
+    if(days>0){
+        u.percent += days*u.perDay;
+        u.last += days*DAY;
+        if(u.percent>=100){ u.percent=100; rebirthText.style.display="block"; }
+        saveUsers();
+    }
+    genderTitle.innerText = u.gender;
+    percent.innerText = u.percent+"%";
+    dailyText.innerText = `You make in 1 day ${u.perDay}% (1 Day = 5 minutes)`;
+    roleText.innerText = "Logged as: "+u.role.toUpperCase();
+    ownerUpgradeBtn.style.display = u.role==="owner"?"inline-block":"none";
+    addAdminBtn.style.display = u.role==="owner"?"inline-block":"none";
+}
+
+function openLevel(){
+    const u = users[currentUser];
+    openPanel(`<h3>Level</h3><p>Your level is: ${u.level}</p><p>1 rebirth = 1 level</p>`);
+}
+
+function openRewards(){
+    const u = users[currentUser];
+    let html = "<h3>Rewards</h3><ul id='rewardsList'>";
+    if(u.rewards.length===0) html+="<li>None</li>";
+    else u.rewards.forEach(r=>{html+=`<li>${r}</li>`;});
+    html+="</ul>";
+    openPanel(html);
+}
+
+function rebirth(){
+    const u = users[currentUser];
+    if(u.rebirth>=10){ alert("THANKS FOR PLAY!!!"); return; }
+    u.rebirth++; u.level++; u.percent=0; saveUsers();
+    updateUI();
+}
+
+function addAdmin(){
+    const u = prompt("Username"); const p = prompt("Password");
+    if(!u||!p)return;
+    users[u] = {pass:p, role:"admin", gender:"Boy", percent:0, perDay:1, level:0, rebirth:0, last:Date.now(), rewards:[]};
+    saveUsers(); alert("Admin added");
+}
+
+function openOwnerUpgrade(){
+    const username = prompt("Username of player to upgrade"); 
+    const val = prompt("1 Day = ?%");
+    if(!username || !val) return;
+    users[username].perDay = parseInt(val);
+    saveUsers(); alert("Applied upgrade");
+}
+
+function openPanel(html){ panel.innerHTML=`<div class="close" onclick="closePanel()">✖</div>${html}`; panel.style.display="block"; }
+function closePanel(){ panel.style.display="none"; }
+</script>
+</body>
+</html>
